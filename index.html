@@ -1,0 +1,911 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>FitPlan - 私人健身助手</title>
+<script src="https://cdn.bootcdn.net/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>window.Chart||document.write('<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"><\/script>')</script>
+<style>
+/* ===== RESET & BASE ===== */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0f0f14; --surface:#1a1a24; --surface2:#222230; --surface3:#2a2a3a;
+  --text:#e8e8f0; --text2:#a0a0b8; --text3:#686880;
+  --accent:#f0803c; --accent2:#ff9d66;
+  --green:#4caf84; --red:#e0556a; --blue:#5b9bd5; --purple:#a78bfa; --yellow:#f0c040;
+  --border:#2a2a3a; --radius:12px; --radius-sm:8px;
+  --nav-h:64px; --header-h:56px; --safe-bot:env(safe-area-inset-bottom,0px);
+  --font:"PingFang SC","Microsoft YaHei","Helvetica Neue",sans-serif;
+}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--font);font-size:15px;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+body{display:flex;flex-direction:column;max-width:480px;margin:0 auto;overflow:hidden;position:relative}
+/* Header */
+.header{height:var(--header-h);display:flex;align-items:center;padding:0 16px;background:var(--bg);z-index:20;flex-shrink:0}
+.header h1{font-size:20px;font-weight:700;letter-spacing:-.3px}.header h1 span{color:var(--accent)}
+.header-actions{margin-left:auto;display:flex;gap:8px}
+.icon-btn{width:36px;height:36px;border-radius:50%;background:var(--surface2);border:none;color:var(--text);font-size:16px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+/* Page container */
+.page-container{flex:1;overflow-y:auto;overflow-x:hidden;padding:0 16px 16px;-webkit-overflow-scrolling:touch;scroll-behavior:smooth}
+.page-container::-webkit-scrollbar{display:none}
+.page{display:none;animation:fadeIn .2s ease}
+.page.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+/* Bottom Nav */
+.bottom-nav{
+  height:calc(var(--nav-h) + var(--safe-bot));padding-bottom:var(--safe-bot);
+  background:var(--surface);border-top:1px solid var(--border);display:flex;flex-shrink:0;z-index:20;
+}
+.nav-tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer;border:none;background:none;color:var(--text3);font-size:10px;font-family:var(--font);transition:color .15s}
+.nav-tab .icon{font-size:22px;transition:transform .15s}
+.nav-tab.active{color:var(--accent)}.nav-tab.active .icon{transform:scale(1.1)}
+/* Cards */
+.card{background:var(--surface);border-radius:var(--radius);padding:16px;margin-bottom:12px}
+.card-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.card-header h3{font-size:15px;font-weight:600}
+/* Stats grid */
+.stat-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.stat-card{background:var(--surface2);border-radius:var(--radius-sm);padding:14px}
+.stat-card .label{font-size:11px;color:var(--text3);margin-bottom:4px}
+.stat-card .value{font-size:24px;font-weight:700}
+.stat-card .sub{font-size:11px;color:var(--text3);margin-top:2px}
+.v-accent{color:var(--accent)}.v-green{color:var(--green)}.v-blue{color:var(--blue)}.v-red{color:var(--red)}
+/* Progress bar */
+.progress{height:6px;background:var(--surface3);border-radius:3px;overflow:hidden;margin-top:6px}
+.progress-fill{height:100%;border-radius:3px;transition:width .4s}
+.fill-accent{background:var(--accent)}.fill-green{background:var(--green)}.fill-blue{background:var(--blue)}
+/* Buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:10px 18px;border-radius:var(--radius-sm);font-size:13px;font-weight:600;cursor:pointer;border:none;font-family:var(--font);transition:all .15s;white-space:nowrap}
+.btn-primary{background:var(--accent);color:#fff}.btn-primary:active{background:#d06828}
+.btn-secondary{background:var(--surface2);color:var(--text)}.btn-secondary:active{background:var(--surface3)}
+.btn-danger{background:var(--red);color:#fff}.btn-danger:active{opacity:.8}
+.btn-sm{padding:6px 12px;font-size:12px;border-radius:6px}.btn-xs{padding:4px 8px;font-size:11px}
+.btn-block{width:100%}
+/* Forms */
+input,select,textarea{
+  background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);
+  color:var(--text);padding:12px;font-size:14px;font-family:var(--font);width:100%;outline:none;
+  -webkit-appearance:none
+}
+input:focus,select:focus,textarea:focus{border-color:var(--accent)}
+input[type=number]{-moz-appearance:textfield}
+.form-group{margin-bottom:12px}.form-group label{display:block;font-size:12px;font-weight:600;color:var(--text2);margin-bottom:4px}
+.form-row{display:flex;gap:8px}.form-row>*{flex:1}
+/* Tags & Chips */
+.tag{display:inline-block;padding:3px 8px;border-radius:12px;font-size:10px;font-weight:600;background:var(--surface3);color:var(--text2)}
+.tag-accent{background:rgba(240,128,60,.15);color:var(--accent)}
+.tag-green{background:rgba(76,175,132,.15);color:var(--green)}
+.tag-blue{background:rgba(91,155,213,.15);color:var(--blue)}
+/* Day tabs */
+.day-tabs{display:flex;gap:4px;overflow-x:auto;padding-bottom:8px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.day-tabs::-webkit-scrollbar{display:none}
+.day-tab{flex-shrink:0;padding:8px 14px;border-radius:20px;font-size:12px;font-weight:600;cursor:pointer;background:var(--surface2);color:var(--text2);border:none;font-family:var(--font)}
+.day-tab.active{background:var(--accent);color:#fff}
+.day-tab.today{border:1px solid var(--accent);color:var(--accent)}
+.day-tab.today.active{border-color:transparent;color:#fff}
+/* Muscle filter */
+.muscle-scroll{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.muscle-scroll::-webkit-scrollbar{display:none}
+.muscle-chip{flex-shrink:0;padding:6px 14px;border-radius:18px;font-size:12px;font-weight:500;cursor:pointer;background:var(--surface2);color:var(--text2);border:none;font-family:var(--font);transition:all .15s}
+.muscle-chip.active{background:var(--accent);color:#fff}
+/* Exercise cards */
+.exercise-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.exercise-card{background:var(--surface2);border-radius:var(--radius-sm);overflow:hidden;cursor:pointer;transition:all .15s;border:2px solid transparent}
+.exercise-card:active{transform:scale(.97)}
+.exercise-card.selected{border-color:var(--accent);background:rgba(240,128,60,.08)}
+.exercise-card .img-wrap{aspect-ratio:4/3;background:var(--surface3);overflow:hidden;position:relative}
+.exercise-card .img-wrap img{width:100%;height:100%;object-fit:cover;display:block}
+.exercise-card .img-placeholder{width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:40px;background:linear-gradient(135deg,var(--surface3),var(--surface2))}
+.exercise-card .info{padding:10px 12px}
+.exercise-card .name{font-size:13px;font-weight:600;line-height:1.3;margin-bottom:4px}
+.exercise-card .meta{display:flex;gap:4px;flex-wrap:wrap}
+/* Body map */
+.body-map-container{display:flex;justify-content:center;margin-bottom:12px}
+.body-map-container svg{width:140px;height:280px}
+.body-map-container .muscle-part{cursor:pointer;transition:fill .2s}
+.body-map-container .muscle-part:hover{filter:brightness(1.3)}
+/* Meal type tabs */
+.meal-tabs{display:flex;gap:4px;margin-bottom:12px}
+.meal-tab{flex:1;padding:10px;border-radius:var(--radius-sm);font-size:12px;font-weight:600;cursor:pointer;background:var(--surface2);color:var(--text2);border:none;font-family:var(--font);text-align:center}
+.meal-tab.active{background:var(--accent);color:#fff}
+/* Food chips */
+.food-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.food-chip{padding:6px 12px;border-radius:16px;font-size:11px;cursor:pointer;background:var(--surface2);color:var(--text);border:1px solid var(--border)}
+.food-chip:active{background:var(--surface3);border-color:var(--accent)}
+.food-chip .cal{color:var(--accent);font-size:10px}
+/* Log items */
+.log-item{background:var(--surface2);border-radius:var(--radius-sm);padding:12px;margin-bottom:8px;cursor:pointer}
+.log-item .summary{display:flex;justify-content:space-between;align-items:center}
+.log-item .detail{display:none;margin-top:12px;padding-top:12px;border-top:1px solid var(--border);font-size:13px;line-height:1.8}
+.log-item.open .detail{display:block}
+/* Set input row */
+.set-row{display:flex;align-items:center;gap:8px;margin-bottom:4px;font-size:13px}
+.set-row .set-num{color:var(--text3);min-width:40px;font-size:11px}
+.set-row input{width:64px;padding:8px;font-size:12px;text-align:center}
+/* Water tracker */
+.water-track{display:flex;gap:8px;justify-content:center;margin:8px 0;flex-wrap:wrap}
+.water-dot{width:32px;height:32px;border-radius:50%;border:2px solid var(--border);cursor:pointer;font-size:9px;display:flex;align-items:center;justify-content:center;transition:all .15s}
+.water-dot.filled{background:var(--blue);border-color:var(--blue);color:#fff}
+/* Chart */
+.chart-box{position:relative;height:200px;margin-top:8px}
+.chart-box canvas{width:100%!important}
+/* Quick action */
+.quick-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.quick-action{background:var(--surface2);border-radius:var(--radius-sm);padding:16px;cursor:pointer;border:none;color:var(--text);font-family:var(--font);text-align:center;transition:all .15s;font-size:13px;font-weight:600}
+.quick-action:active{transform:scale(.96)}
+.quick-action .icon-big{font-size:28px;display:block;margin-bottom:6px}
+/* Modal - full screen */
+.modal-mask{position:fixed;inset:0;background:var(--bg);z-index:100;display:none;flex-direction:column;animation:slideUp .25s ease}
+.modal-mask.show{display:flex}
+@keyframes slideUp{from{transform:translateY(20px);opacity:0}to{transform:translateY(0);opacity:1}}
+.modal-header{height:var(--header-h);display:flex;align-items:center;padding:0 16px;gap:12px;flex-shrink:0;border-bottom:1px solid var(--border)}
+.modal-header h3{font-size:16px;flex:1}.modal-header .back-btn{font-size:20px;background:none;border:none;color:var(--text);cursor:pointer;padding:4px}
+.modal-body{flex:1;overflow-y:auto;padding:16px;-webkit-overflow-scrolling:touch}
+/* Toast */
+.toast{position:fixed;top:20px;left:50%;transform:translateX(-50%);background:var(--accent);color:#fff;padding:10px 20px;border-radius:20px;font-size:13px;font-weight:600;z-index:200;pointer-events:none;opacity:0;transition:opacity .3s}
+.toast.show{opacity:1}
+/* Settings list */
+.setting-item{display:flex;justify-content:space-between;align-items:center;padding:14px 0;border-bottom:1px solid var(--border)}
+.setting-item .label{font-size:14px;font-weight:500}.setting-item .val{color:var(--text2);font-size:13px}
+/* Responsive > 480px (desktop) */
+@media(min-width:481px){
+  body{border-left:1px solid var(--border);border-right:1px solid var(--border);min-height:100vh}
+  .exercise-grid{grid-template-columns:repeat(3,1fr)}
+  .page-container{padding:0 24px 24px}
+}
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<div class="header">
+  <h1>Fit<span>Plan</span></h1>
+  <div class="header-actions">
+    <button class="icon-btn" onclick="switchTab('settings')" title="设置">⚙</button>
+  </div>
+</div>
+
+<!-- Page Container -->
+<div class="page-container" id="pageContainer"></div>
+
+<!-- Bottom Nav -->
+<nav class="bottom-nav">
+  <button class="nav-tab active" data-tab="home"><span class="icon">◉</span>首页</button>
+  <button class="nav-tab" data-tab="plan"><span class="icon">▥</span>计划</button>
+  <button class="nav-tab" data-tab="log"><span class="icon">⚡</span>记录</button>
+  <button class="nav-tab" data-tab="diet"><span class="icon">🍽</span>饮食</button>
+  <button class="nav-tab" data-tab="settings"><span class="icon">☰</span>我的</button>
+</nav>
+
+<!-- Exercise Selector Modal -->
+<div class="modal-mask" id="exerciseModal">
+  <div class="modal-header">
+    <button class="back-btn" onclick="closeExerciseModal()">←</button>
+    <h3 id="exModalTitle">选择训练动作</h3>
+    <span id="exSelectedCount" style="font-size:12px;color:var(--accent)"></span>
+  </div>
+  <div style="padding:12px 16px 0;flex-shrink:0">
+    <input type="search" id="exSearch" placeholder="搜索动作名称..." oninput="renderExerciseList()" style="border-radius:20px;padding:10px 16px">
+  </div>
+  <!-- Interactive Body Map -->
+  <div style="padding:8px 16px 0;flex-shrink:0"><div class="body-map-container" id="bodyMapContainer"></div></div>
+  <div style="padding:0 16px;flex-shrink:0" id="muscleFilterScroll"></div>
+  <div class="modal-body" id="exerciseList"></div>
+  <div style="padding:12px 16px;flex-shrink:0;border-top:1px solid var(--border)">
+    <button class="btn btn-primary btn-block" id="confirmExercisesBtn" onclick="confirmExerciseSelection()">确认添加 (<span id="exConfirmCount">0</span>个)</button>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+/* ===========================
+   EXERCISE DATABASE
+   Each exercise: id, name (CN), muscle, subMuscle, imgPath (from free-exercise-db), difficulty, desc
+   Images via jsDelivr: https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/{imgPath}/0.jpg
+   =========================== */
+const EXERCISE_DB = [
+  // Chest - 胸部
+  {id:'e01',name:'杠铃卧推',muscle:'胸部',subMuscle:'胸大肌',imgPath:'Barbell_Bench_Press',diff:'中级',desc:'主要锻炼胸大肌、三角肌前束和肱三头肌',equip:'杠铃'},
+  {id:'e02',name:'哑铃飞鸟',muscle:'胸部',subMuscle:'胸大肌',imgPath:'Dumbbell_Flyes',diff:'中级',desc:'拉伸胸大肌，增加胸肌宽度',equip:'哑铃'},
+  {id:'e03',name:'上斜卧推',muscle:'胸部',subMuscle:'上胸',imgPath:'Incline_Barbell_Bench_Press',diff:'中级',desc:'侧重锻炼上胸肌群',equip:'杠铃'},
+  {id:'e04',name:'绳索夹胸',muscle:'胸部',subMuscle:'胸大肌',imgPath:'Cable_Crossover',diff:'初级',desc:'孤立刺激胸大肌内侧，塑造胸肌中缝',equip:'龙门架'},
+  {id:'e05',name:'俯卧撑',muscle:'胸部',subMuscle:'胸大肌',imgPath:'Push_Up',diff:'初级',desc:'经典自重训练动作，锻炼胸肌和肱三头肌',equip:'徒手'},
+  {id:'e06',name:'下斜卧推',muscle:'胸部',subMuscle:'下胸',imgPath:'Decline_Barbell_Bench_Press',diff:'中级',desc:'侧重锻炼下胸肌群',equip:'杠铃'},
+  {id:'e07',name:'哑铃仰卧屈臂上拉',muscle:'胸部',subMuscle:'胸大肌',imgPath:'Dumbbell_Pullover',diff:'中级',desc:'锻炼胸大肌和背阔肌，扩展胸腔',equip:'哑铃'},
+  // Back - 背部
+  {id:'e08',name:'引体向上',muscle:'背部',subMuscle:'背阔肌',imgPath:'Pull_Up',diff:'中级',desc:'经典背部训练，锻炼背阔肌和肱二头肌',equip:'徒手'},
+  {id:'e09',name:'杠铃划船',muscle:'背部',subMuscle:'背阔肌',imgPath:'Barbell_Row',diff:'中级',desc:'增加背部厚度和力量',equip:'杠铃'},
+  {id:'e10',name:'高位下拉',muscle:'背部',subMuscle:'背阔肌',imgPath:'Lat_Pulldown',diff:'初级',desc:'锻炼背阔肌宽度的经典动作',equip:'龙门架'},
+  {id:'e11',name:'哑铃单臂划船',muscle:'背部',subMuscle:'背阔肌',imgPath:'Dumbbell_Row',diff:'初级',desc:'单侧训练，纠正左右不平衡',equip:'哑铃'},
+  {id:'e12',name:'硬拉',muscle:'背部',subMuscle:'竖脊肌',imgPath:'Deadlift',diff:'高级',desc:'全身复合动作，锻炼后链肌群',equip:'杠铃'},
+  {id:'e13',name:'T杠划船',muscle:'背部',subMuscle:'背阔肌',imgPath:'T_Bar_Row',diff:'中级',desc:'增加中背部厚度',equip:'杠铃'},
+  {id:'e14',name:'反握引体向上',muscle:'背部',subMuscle:'背阔肌',imgPath:'Chin_Up',diff:'中级',desc:'更强调肱二头肌参与的引体变式',equip:'徒手'},
+  // Legs - 腿部
+  {id:'e15',name:'杠铃深蹲',muscle:'腿部',subMuscle:'股四头肌',imgPath:'Barbell_Squat',diff:'高级',desc:'下肢训练之王，锻炼股四头肌和臀大肌',equip:'杠铃'},
+  {id:'e16',name:'腿举',muscle:'腿部',subMuscle:'股四头肌',imgPath:'Leg_Press',diff:'初级',desc:'器械推腿，对下背部压力小',equip:'器械'},
+  {id:'e17',name:'罗马尼亚硬拉',muscle:'腿部',subMuscle:'腘绳肌',imgPath:'Romanian_Deadlift',diff:'中级',desc:'重点锻炼腘绳肌和臀部',equip:'杠铃'},
+  {id:'e18',name:'保加利亚分腿蹲',muscle:'腿部',subMuscle:'股四头肌',imgPath:'Bulgarian_Split_Squat',diff:'中级',desc:'单腿训练，改善平衡和稳定性',equip:'哑铃'},
+  {id:'e19',name:'腿弯举',muscle:'腿部',subMuscle:'腘绳肌',imgPath:'Leg_Curl',diff:'初级',desc:'孤立锻炼腘绳肌',equip:'器械'},
+  {id:'e20',name:'腿屈伸',muscle:'腿部',subMuscle:'股四头肌',imgPath:'Leg_Extension',diff:'初级',desc:'孤立刺激股四头肌',equip:'器械'},
+  {id:'e21',name:'站姿提踵',muscle:'腿部',subMuscle:'小腿',imgPath:'Calf_Raise',diff:'初级',desc:'锻炼腓肠肌和比目鱼肌',equip:'徒手'},
+  {id:'e22',name:'高脚杯深蹲',muscle:'腿部',subMuscle:'股四头肌',imgPath:'Goblet_Squat',diff:'初级',desc:'适合初学者的深蹲变式',equip:'哑铃'},
+  // Shoulders - 肩部
+  {id:'e23',name:'杠铃推举',muscle:'肩部',subMuscle:'三角肌前束',imgPath:'Barbell_Overhead_Press',diff:'高级',desc:'主要锻炼三角肌前束和肱三头肌',equip:'杠铃'},
+  {id:'e24',name:'哑铃侧平举',muscle:'肩部',subMuscle:'三角肌中束',imgPath:'Dumbbell_Lateral_Raise',diff:'初级',desc:'增加肩部宽度的关键动作',equip:'哑铃'},
+  {id:'e25',name:'面拉',muscle:'肩部',subMuscle:'三角肌后束',imgPath:'Face_Pull',diff:'初级',desc:'改善肩部健康和姿态',equip:'龙门架'},
+  {id:'e26',name:'哑铃前平举',muscle:'肩部',subMuscle:'三角肌前束',imgPath:'Front_Raise',diff:'初级',desc:'孤立锻炼三角肌前束',equip:'哑铃'},
+  {id:'e27',name:'阿诺德推举',muscle:'肩部',subMuscle:'三角肌',imgPath:'Arnold_Press',diff:'中级',desc:'旋转推举，全面刺激三角肌',equip:'哑铃'},
+  {id:'e28',name:'蝴蝶机反向飞鸟',muscle:'肩部',subMuscle:'三角肌后束',imgPath:'Reverse_Flyes',diff:'初级',desc:'锻炼三角肌后束和上背部',equip:'器械'},
+  // Arms - 手臂
+  {id:'e29',name:'杠铃弯举',muscle:'手臂',subMuscle:'肱二头肌',imgPath:'Barbell_Curl',diff:'初级',desc:'经典肱二头肌训练动作',equip:'杠铃'},
+  {id:'e30',name:'三头下压',muscle:'手臂',subMuscle:'肱三头肌',imgPath:'Tricep_Pushdown',diff:'初级',desc:'锻炼肱三头肌外侧头',equip:'龙门架'},
+  {id:'e31',name:'锤式弯举',muscle:'手臂',subMuscle:'肱二头肌',imgPath:'Hammer_Curl',diff:'初级',desc:'锻炼肱肌和前臂',equip:'哑铃'},
+  {id:'e32',name:'窄距卧推',muscle:'手臂',subMuscle:'肱三头肌',imgPath:'Close_Grip_Bench_Press',diff:'中级',desc:'强化肱三头肌力量',equip:'杠铃'},
+  {id:'e33',name:'哑铃弯举',muscle:'手臂',subMuscle:'肱二头肌',imgPath:'Dumbbell_Curl',diff:'初级',desc:'单侧弯举，纠正左右不平衡',equip:'哑铃'},
+  {id:'e34',name:'仰卧臂屈伸',muscle:'手臂',subMuscle:'肱三头肌',imgPath:'Skullcrusher',diff:'中级',desc:'有效孤立肱三头肌长头',equip:'杠铃'},
+  // Core - 核心
+  {id:'e35',name:'卷腹',muscle:'核心',subMuscle:'腹直肌',imgPath:'Crunch',diff:'初级',desc:'经典腹肌训练，比仰卧起坐更安全',equip:'徒手'},
+  {id:'e36',name:'平板支撑',muscle:'核心',subMuscle:'核心',imgPath:'Plank',diff:'初级',desc:'全身核心稳定训练',equip:'徒手'},
+  {id:'e37',name:'悬垂举腿',muscle:'核心',subMuscle:'腹直肌',imgPath:'Hanging_Leg_Raise',diff:'中级',desc:'锻炼下腹部的有效动作',equip:'徒手'},
+  {id:'e38',name:'俄罗斯转体',muscle:'核心',subMuscle:'腹斜肌',imgPath:'Russian_Twist',diff:'初级',desc:'锻炼腹外斜肌',equip:'徒手'},
+  {id:'e39',name:'健腹轮',muscle:'核心',subMuscle:'核心',imgPath:'Ab_Wheel',diff:'中级',desc:'高强度核心训练',equip:'器械'},
+  // Cardio - 有氧
+  {id:'e40',name:'跑步机跑步',muscle:'有氧',subMuscle:'心肺',diff:'初级',desc:'有效燃烧卡路里，提升心肺功能',equip:'有氧'},
+  {id:'e41',name:'跳绳',muscle:'有氧',subMuscle:'心肺',diff:'初级',desc:'高效燃脂，锻炼协调性',equip:'有氧'},
+  {id:'e42',name:'划船机',muscle:'有氧',subMuscle:'心肺',diff:'初级',desc:'全身有氧，锻炼背部肌群',equip:'有氧'},
+  {id:'e43',name:'椭圆机',muscle:'有氧',subMuscle:'心肺',diff:'初级',desc:'低冲击有氧，保护膝关节',equip:'有氧'},
+  {id:'e44',name:'骑行',muscle:'有氧',subMuscle:'心肺',diff:'初级',desc:'户外或动感单车有氧训练',equip:'有氧'},
+];
+
+const MUSCLE_GROUPS = ['全部','胸部','背部','腿部','肩部','手臂','核心','有氧'];
+
+// Muscle group colors for visual identification
+const MUSCLE_COLORS = {
+  '胸部':'#e0556a','背部':'#5b9bd5','腿部':'#4caf84','肩部':'#f0c040',
+  '手臂':'#f0803c','核心':'#a78bfa','有氧':'#56c9c9'
+};
+const MUSCLE_EMOJI = {
+  '胸部':'🏋️','背部':'🔙','腿部':'🦵','肩部':'💪','手臂':'✊','核心':'🎯','有氧':'🏃'
+};
+
+// Generate SVG muscle highlight illustration for exercise card
+function getMuscleSVG(muscle) {
+  const c = MUSCLE_COLORS[muscle] || '#f0803c';
+  // Simple body outline with highlighted muscle group
+  const maps = {
+    '胸部': `<circle cx="50" cy="38" r="22" fill="${c}" opacity="0.3"/><circle cx="50" cy="38" r="22" fill="none" stroke="${c}" stroke-width="2"/><text x="50" y="43" text-anchor="middle" fill="${c}" font-size="9" font-weight="700">胸</text>`,
+    '背部': `<circle cx="50" cy="42" r="22" fill="${c}" opacity="0.3"/><circle cx="50" cy="42" r="22" fill="none" stroke="${c}" stroke-width="2"/><text x="50" y="47" text-anchor="middle" fill="${c}" font-size="9" font-weight="700">背</text>`,
+    '腿部': `<rect x="25" y="45" width="20" height="45" rx="10" fill="${c}" opacity="0.25"/><rect x="55" y="45" width="20" height="45" rx="10" fill="${c}" opacity="0.25"/><rect x="25" y="45" width="20" height="45" rx="10" fill="none" stroke="${c}" stroke-width="1.5"/><rect x="55" y="45" width="20" height="45" rx="10" fill="none" stroke="${c}" stroke-width="1.5"/><text x="50" y="72" text-anchor="middle" fill="${c}" font-size="9" font-weight="700">腿</text>`,
+    '肩部': `<circle cx="28" cy="28" r="14" fill="${c}" opacity="0.3"/><circle cx="72" cy="28" r="14" fill="${c}" opacity="0.3"/><circle cx="28" cy="28" r="14" fill="none" stroke="${c}" stroke-width="2"/><circle cx="72" cy="28" r="14" fill="none" stroke="${c}" stroke-width="2"/><text x="50" y="33" text-anchor="middle" fill="${c}" font-size="9" font-weight="700">肩</text>`,
+    '手臂': `<rect x="15" y="20" width="14" height="45" rx="7" fill="${c}" opacity="0.25"/><rect x="71" y="20" width="14" height="45" rx="7" fill="${c}" opacity="0.25"/><rect x="15" y="20" width="14" height="45" rx="7" fill="none" stroke="${c}" stroke-width="1.5"/><rect x="71" y="20" width="14" height="45" rx="7" fill="none" stroke="${c}" stroke-width="1.5"/><text x="50" y="47" text-anchor="middle" fill="${c}" font-size="9" font-weight="700">臂</text>`,
+    '核心': `<ellipse cx="50" cy="42" rx="18" ry="22" fill="${c}" opacity="0.25"/><ellipse cx="50" cy="42" rx="18" ry="22" fill="none" stroke="${c}" stroke-width="2"/><text x="50" y="47" text-anchor="middle" fill="${c}" font-size="9" font-weight="700">核心</text>`,
+    '有氧': `<circle cx="50" cy="50" r="30" fill="${c}" opacity="0.2"/><circle cx="50" cy="50" r="30" fill="none" stroke="${c}" stroke-width="2" stroke-dasharray="6,3"/><text x="50" y="45" text-anchor="middle" font-size="20">💓</text>`,
+  };
+  return `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
+    <!-- Body outline -->
+    <ellipse cx="50" cy="20" rx="16" ry="18" fill="none" stroke="#686880" stroke-width="1" opacity="0.5"/>
+    <line x1="50" y1="38" x2="50" y2="85" stroke="#686880" stroke-width="1" opacity="0.5"/>
+    <line x1="50" y1="45" x2="25" y2="85" stroke="#686880" stroke-width="1" opacity="0.5"/>
+    <line x1="50" y1="45" x2="75" y2="85" stroke="#686880" stroke-width="1" opacity="0.5"/>
+    <line x1="25" y1="38" x2="15" y2="60" stroke="#686880" stroke-width="1" opacity="0.5"/>
+    <line x1="75" y1="38" x2="85" y2="60" stroke="#686880" stroke-width="1" opacity="0.5"/>
+    ${maps[muscle]||''}
+  </svg>`;
+}
+
+// Interactive Body Map SVG for exercise selection
+function renderBodyMap() {
+  const mc = MUSCLE_COLORS;
+  const active = exModalMuscle;
+  function part(id, label, color, x, y, w, h, rx) {
+    const isActive = active === id || active === '全部';
+    const fill = isActive ? color : '#2a2a3a';
+    const op = isActive ? '0.7' : '0.5';
+    return `<g onclick="exModalMuscle='${id}';renderMuscleFilters();renderExerciseList();renderBodyMap()" style="cursor:pointer">
+      <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx||8}" fill="${fill}" opacity="${op}" stroke="${color}" stroke-width="${isActive?2:1}"/>
+      <text x="${x+w/2}" y="${y+h/2+3}" text-anchor="middle" fill="${isActive?'#fff':color}" font-size="${id.length>2?'9':'10'}" font-weight="600">${label}</text>
+    </g>`;
+  }
+  const svg = `<svg viewBox="0 0 200 280" xmlns="http://www.w3.org/2000/svg" style="width:180px;height:252px">
+    <!-- Head -->
+    <circle cx="100" cy="24" r="16" fill="none" stroke="#686880" stroke-width="1.5" opacity="0.6"/>
+    <circle cx="100" cy="22" r="13" fill="#2a2a3a" opacity="0.5"/>
+    <!-- Neck --><line x1="100" y1="40" x2="100" y2="54" stroke="#686880" stroke-width="2" opacity="0.6"/>
+    <!-- Torso --><rect x="76" y="54" width="48" height="65" rx="12" fill="#2a2a3a" stroke="#686880" stroke-width="1.5" opacity="0.6"/>
+    <!-- Body parts as clickable areas -->
+    ${part('肩部','肩部',mc['肩部'],62,54,32,24,10)}
+    ${part('胸部','胸部',mc['胸部'],78,76,44,32,10)}
+    ${part('核心','核心',mc['核心'],80,110,40,28,10)}
+    ${part('手臂','手臂',mc['手臂'],56,56,18,60,9)}
+    ${part('手臂','手臂',mc['手臂'],126,56,18,60,9)}
+    ${part('腿部','腿部',mc['腿部'],76,148,22,70,9)}
+    ${part('腿部','腿部',mc['腿部'],102,148,22,70,9)}
+    ${part('背部','背部',mc['背部'],62,54,14,56,8)}
+    ${part('有氧','有氧',mc['有氧'],142,24,40,24,12)}
+  </svg>`;
+  document.getElementById('bodyMapContainer').innerHTML = svg;
+}
+
+/* ===========================
+   STORAGE
+   =========================== */
+const LS = {
+  get(k,d){try{const v=localStorage.getItem('fp_'+k);return v?JSON.parse(v):d}catch(e){return d}},
+  set(k,v){localStorage.setItem('fp_'+k,JSON.stringify(v))},
+  del(k){localStorage.removeItem('fp_'+k)}
+};
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2,8); }
+function today() { return new Date().toISOString().slice(0,10); }
+function todayDay() { return new Date().getDay(); }
+const DAY_NAMES = ['周日','周一','周二','周三','周四','周五','周六'];
+
+function getPlans(){return LS.get('plans',[])}
+function getLogs(){return LS.get('logs',[])}
+function getMeals(){return LS.get('meals',[])}
+function getBody(){return LS.get('body',[])}
+function getSets(){return LS.get('settings',{targetWeight:70,targetBf:15,weeklyGoal:4,dailyCals:2200,dailyPro:150})}
+function savePlans(v){LS.set('plans',v)}
+function saveLogs(v){LS.set('logs',v)}
+function saveMeals(v){LS.set('meals',v)}
+function saveBody(v){LS.set('body',v)}
+function saveSets(v){LS.set('settings',v)}
+
+/* ===========================
+   APP STATE
+   =========================== */
+let currentTab = 'home';
+let currentDay = todayDay();
+let selDate = today();
+let selMeal = 'breakfast';
+const MEAL_TYPES = ['breakfast','lunch','dinner','snack'];
+const MEAL_LABELS = {breakfast:'早餐',lunch:'午餐',dinner:'晚餐',snack:'加餐'};
+let exModalMuscle = '全部';
+let exModalSearch = '';
+let exModalSelected = []; // exercise IDs selected in modal
+let exModalMode = 'add'; // 'add' for plan, future: 'log'
+let editPlanId = null;
+let charts = {};
+
+/* ===========================
+   NAVIGATION
+   =========================== */
+document.querySelectorAll('.nav-tab').forEach(btn => {
+  btn.addEventListener('click', function(){
+    switchTab(this.dataset.tab);
+  });
+});
+
+function switchTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll('.nav-tab').forEach(b=>b.classList.remove('active'));
+  const btn = document.querySelector(`[data-tab="${tab}"]`);
+  if(btn) btn.classList.add('active');
+  Object.values(charts).forEach(c=>{try{c.destroy()}catch(e){}});
+  charts = {};
+  render();
+}
+
+/* ===========================
+   MAIN RENDER
+   =========================== */
+function render() {
+  const c = document.getElementById('pageContainer');
+  switch(currentTab) {
+    case 'home': c.innerHTML = renderHome(); break;
+    case 'plan': c.innerHTML = renderPlan(); break;
+    case 'log': c.innerHTML = renderLog(); break;
+    case 'diet': c.innerHTML = renderDiet(); break;
+    case 'settings': c.innerHTML = renderSettings(); break;
+  }
+  setTimeout(initCharts, 150);
+}
+
+/* ===========================
+   HOME / DASHBOARD
+   =========================== */
+function renderHome() {
+  const plans = getPlans(), logs = getLogs(), meals = getMeals(), body = getBody().sort((a,b)=>a.date.localeCompare(b.date));
+  const td = today(), tdDay = todayDay(), sets = getSets();
+
+  // Today's meals
+  const tdMeals = meals.filter(m=>m.date===td);
+  let cals=0,pro=0,carbs=0,fat=0;
+  tdMeals.forEach(m=>m.foods.forEach(f=>{cals+=f.calories||0;pro+=f.protein||0;carbs+=f.carbs||0;fat+=f.fat||0}));
+
+  // Streak
+  let streak=0;
+  const logDays = [...new Set(logs.filter(l=>l.exercises&&l.exercises.some(e=>e.sets&&e.sets.length>0)).map(l=>l.date))].sort().reverse();
+  const d=new Date();
+  for(let i=0;i<365;i++){const ds=d.toISOString().slice(0,10);if(logDays.includes(ds)){streak++;d.setDate(d.getDate()-1)}else break;}
+
+  const lastW = body.length?body[body.length-1].weight:'--';
+  const calsPct = sets.dailyCals?Math.min(100,Math.round(cals*100/sets.dailyCals)):0;
+  const proPct = sets.dailyPro?Math.min(100,Math.round(pro*100/sets.dailyPro)):0;
+
+  let h = '';
+  // Stat cards
+  h += `<div class="stat-row">
+    <div class="stat-card"><div class="label">今日摄入</div><div class="value v-accent">${cals.toFixed(0)}</div><div class="sub">/ ${sets.dailyCals} 千卡</div><div class="progress"><div class="progress-fill fill-accent" style="width:${calsPct}%"></div></div></div>
+    <div class="stat-card"><div class="label">连续训练</div><div class="value v-green">${streak}</div><div class="sub">天</div></div>
+    <div class="stat-card"><div class="label">最新体重</div><div class="value v-blue">${lastW}</div><div class="sub">kg</div></div>
+    <div class="stat-card"><div class="label">今日蛋白质</div><div class="value">${pro.toFixed(0)}g</div><div class="sub">/ ${sets.dailyPro}g</div><div class="progress"><div class="progress-fill fill-blue" style="width:${proPct}%"></div></div></div>
+  </div>`;
+
+  // Quick actions
+  h += `<div class="quick-actions">
+    <button class="quick-action" onclick="switchTab('log')"><span class="icon-big">⚡</span>开始训练</button>
+    <button class="quick-action" onclick="switchTab('diet')"><span class="icon-big">🍽</span>记录饮食</button>
+  </div>`;
+
+  // Today's plan
+  const tp = plans.filter(p=>p.dayOfWeek===tdDay);
+  h += `<div class="card"><div class="card-header"><h3>今日训练计划</h3><span class="tag tag-accent">${DAY_NAMES[tdDay]}</span></div>`;
+  if(!tp.length){h+=`<p style="color:var(--text3);font-size:13px">暂无安排，去"计划"页面添加</p>`}
+  else{tp.forEach(p=>{h+=`<div style="margin-bottom:8px"><strong>${esc(p.name)}</strong></div>`;p.exercises.forEach(e=>{const ex=EXERCISE_DB.find(x=>x.id===e.exerciseId);h+=`<div style="font-size:12px;color:var(--text2);padding:2px 0">· ${ex?ex.name:'未知'}  ${e.sets}组 ${e.targetReps||''}次 ${e.targetWeight?e.targetWeight+'kg':''}</div>`})})}
+  h += `</div>`;
+
+  // Weight chart
+  if(body.length>=2){
+    h+=`<div class="card"><div class="card-header"><h3>体重趋势</h3></div><div class="chart-box"><canvas id="homeWtChart"></canvas></div></div>`;
+  }
+
+  // Recent logs
+  const rl = logs.sort((a,b)=>b.date.localeCompare(a.date)).slice(0,5);
+  h += `<div class="card"><div class="card-header"><h3>最近训练</h3></div>`;
+  if(!rl.length){h+=`<p style="color:var(--text3);font-size:13px">还没有训练记录</p>`}
+  else{rl.forEach(l=>{const exs=l.exercises.map(e=>e.name).join('、');h+=`<div style="display:flex;justify-content:space-between;padding:6px 0;font-size:12px;border-bottom:1px solid var(--border)"><span><strong>${l.date.slice(5)}</strong> ${exs||'无'}</span><span style="color:var(--text2)">${l.durationMin||0}分</span></div>`})}
+  h += `</div>`;
+  return h;
+}
+
+/* ===========================
+   PLAN PAGE
+   =========================== */
+function renderPlan() {
+  const plans = getPlans();
+  let h = '';
+
+  // Day tabs
+  h += `<div class="day-tabs">`;
+  for(let i=0;i<7;i++){const isTd=i===todayDay();h+=`<button class="day-tab${i===currentDay?' active':''}${isTd?' today':''}" onclick="currentDay=${i};render()">${DAY_NAMES[i]}</button>`}
+  h += `</div>`;
+
+  // Day plans
+  const dp = plans.filter(p=>p.dayOfWeek===currentDay);
+  h += `<div class="card"><div class="card-header"><h3>${DAY_NAMES[currentDay]}的安排</h3><button class="btn btn-primary btn-sm" onclick="openExModal()">+ 添加</button></div>`;
+  if(!dp.length){h+=`<p style="color:var(--text3);font-size:13px">暂无安排，点击右上角添加训练动作</p>`}
+  else{
+    dp.forEach(p=>{
+      h+=`<div style="background:var(--surface2);border-radius:var(--radius-sm);padding:12px;margin-bottom:8px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <strong>${esc(p.name)}</strong>
+          <div style="display:flex;gap:4px"><button class="btn btn-xs btn-secondary" onclick="editPlanDay('${p.id}')">编辑</button><button class="btn btn-xs btn-danger" onclick="delPlan('${p.id}')">删除</button></div>
+        </div>`;
+      p.exercises.forEach(e=>{
+        const ex=EXERCISE_DB.find(x=>x.id===e.exerciseId);
+        if(!ex) return;
+        h+=`<div style="display:flex;align-items:center;gap:8px;padding:4px 0;font-size:12px">
+          <div style="width:36px;height:36px;border-radius:6px;background:${MUSCLE_COLORS[ex.muscle]||'#f0803c'}18;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:18px">${MUSCLE_EMOJI[ex.muscle]||'🏋️'}</div>
+          <span style="flex:1;color:var(--text2)">${ex.name} <span style="color:var(--text3)">${e.sets}组×${e.targetReps||'--'}次 ${e.targetWeight?e.targetWeight+'kg':''}</span></span>
+          <span class="tag">${ex.muscle}</span></div>`;
+      });
+      h+=`</div>`;
+    });
+  }
+  h+=`</div>`;
+  return h;
+}
+
+function editPlanDay(planId) {
+  const p = getPlans().find(x=>x.id===planId);
+  if(!p) return;
+  exModalSelected = p.exercises.map(e=>e.exerciseId);
+  editPlanId = planId;
+  exModalMode = 'edit';
+  document.getElementById('exModalTitle').textContent = '编辑训练动作';
+  openExModal();
+}
+
+function delPlan(id){if(!confirm('删除这个训练计划？'))return;savePlans(getPlans().filter(p=>p.id!==id));render()}
+
+/* ===========================
+   EXERCISE SELECTION MODAL
+   =========================== */
+function openExModal() {
+  if(exModalMode==='add'){exModalSelected=[];editPlanId=null;document.getElementById('exModalTitle').textContent='选择训练动作'}
+  document.getElementById('exSearch').value='';
+  exModalSearch='';
+  exModalMuscle='全部';
+  document.getElementById('exerciseModal').classList.add('show');
+  renderMuscleFilters();
+  renderBodyMap();
+  renderExerciseList();
+}
+
+function closeExerciseModal() {
+  document.getElementById('exerciseModal').classList.remove('show');
+  exModalMode='add';exModalSelected=[];editPlanId=null;
+}
+
+function renderMuscleFilters() {
+  const el = document.getElementById('muscleFilterScroll');
+  el.innerHTML = `<div class="muscle-scroll">${MUSCLE_GROUPS.map(m=>`<button class="muscle-chip${exModalMuscle===m?' active':''}" onclick="exModalMuscle='${m}';renderMuscleFilters();renderExerciseList()">${m}</button>`).join('')}</div>`;
+}
+
+function renderExerciseList() {
+  exModalSearch = document.getElementById('exSearch').value.toLowerCase();
+  let list = EXERCISE_DB;
+  if(exModalMuscle !== '全部') list = list.filter(e=>e.muscle===exModalMuscle);
+  if(exModalSearch) list = list.filter(e=>e.name.includes(exModalSearch)||e.muscle.includes(exModalSearch)||e.subMuscle.includes(exModalSearch));
+
+  const el = document.getElementById('exerciseList');
+  el.innerHTML = `<div class="exercise-grid">${list.map(e=>{
+    const sel = exModalSelected.includes(e.id);
+    const mc = MUSCLE_COLORS[e.muscle]||'#f0803c';
+    return `<div class="exercise-card${sel?' selected':''}" onclick="toggleExSelect('${e.id}')" id="exCard_${e.id}">
+      <div class="img-wrap" style="background:linear-gradient(135deg,${mc}15,var(--surface3));position:relative">
+        <div style="width:100%;height:100%;padding:6px">${getMuscleSVG(e.muscle)}</div>
+        <div style="position:absolute;top:6px;left:6px;font-size:24px">${MUSCLE_EMOJI[e.muscle]||'🏋️'}</div>
+        <div style="position:absolute;top:6px;right:6px;width:22px;height:22px;border-radius:50%;background:${sel?'var(--accent)':'rgba(0,0,0,.5)'};border:2px solid ${sel?'var(--accent)':'#fff'};display:flex;align-items:center;justify-content:center;font-size:12px;color:#fff">${sel?'✓':''}</div>
+      </div>
+      <div class="info"><div class="name">${e.name}</div><div class="meta"><span class="tag" style="background:${mc}20;color:${mc}">${e.muscle}</span><span class="tag">${e.equip}</span><span class="tag">${e.diff}</span></div></div></div>`;
+  }).join('')}</div>`;
+  updateExCount();
+}
+
+function toggleExSelect(id) {
+  const idx = exModalSelected.indexOf(id);
+  if(idx>=0) exModalSelected.splice(idx,1);
+  else exModalSelected.push(id);
+  // Update card UI
+  const card = document.getElementById('exCard_'+id);
+  if(card) {
+    const sel = exModalSelected.includes(id);
+    card.classList.toggle('selected', sel);
+    const badge = card.querySelector('div[style*="position:absolute"]');
+    if(badge) {
+      badge.style.background = sel ? 'var(--accent)' : 'rgba(0,0,0,.5)';
+      badge.style.borderColor = sel ? 'var(--accent)' : '#fff';
+      badge.textContent = sel ? '✓' : '';
+    }
+  }
+  updateExCount();
+}
+
+function updateExCount() {
+  document.getElementById('exSelectedCount').textContent = `已选 ${exModalSelected.length} 个`;
+  document.getElementById('exConfirmCount').textContent = exModalSelected.length;
+}
+
+function confirmExerciseSelection() {
+  if(exModalSelected.length===0){toast('请至少选择一个动作');return}
+  closeExerciseModal();
+  showPlanNameModal();
+}
+
+/* ===========================
+   PLAN NAME & SAVE
+   =========================== */
+function showPlanNameModal() {
+  let defaultName = '';
+  const existing = editPlanId ? getPlans().find(p=>p.id===editPlanId) : null;
+  if(existing) defaultName = existing.name;
+  else {
+    const selEx = exModalSelected.map(id=>EXERCISE_DB.find(e=>e.id===id)).filter(Boolean);
+    const muscles = [...new Set(selEx.map(e=>e.muscle))];
+    defaultName = muscles.join('/') + '训练';
+  }
+  const html = `<div class="form-group"><label>计划名称</label><input id="planNameInput" value="${esc(defaultName)}"></div>
+    <div class="form-group"><label>星期</label><select id="planDayInput">${DAY_NAMES.map((d,i)=>`<option value="${i}"${i===currentDay?' selected':''}>${d}</option>`).join('')}</select></div>
+    <div id="planExDetail">${exModalSelected.map((id,i)=>{const e=EXERCISE_DB.find(x=>x.id===id);if(!e)return'';return`<div style="background:var(--surface2);border-radius:8px;padding:10px;margin-bottom:8px">
+      <div style="font-weight:600;margin-bottom:6px">${e.name} <span class="tag tag-accent">${e.muscle}</span></div>
+      <div class="form-row"><div class="form-group"><label>组数</label><input id="peSets${i}" type="number" value="3" min="1"></div>
+      <div class="form-group"><label>目标次数</label><input id="peReps${i}" value="8-12"></div>
+      <div class="form-group"><label>目标重量(kg)</label><input id="peWeight${i}" type="number" step="0.5" placeholder="可选"></div></div></div>`}).join('')}</div>`;
+
+  showDialog('保存训练计划', html, ()=>{
+    const name = document.getElementById('planNameInput').value.trim();
+    const dayOfWeek = parseInt(document.getElementById('planDayInput').value);
+    if(!name){toast('请输入计划名称');return false}
+    const exercises = exModalSelected.map((id,i)=>{
+      return {
+        exerciseId: id,
+        sets: parseInt(document.getElementById('peSets'+i)?.value)||3,
+        targetReps: document.getElementById('peReps'+i)?.value||'8-12',
+        targetWeight: parseFloat(document.getElementById('peWeight'+i)?.value)||null
+      };
+    });
+    const plans = getPlans();
+    if(editPlanId){
+      const idx = plans.findIndex(p=>p.id===editPlanId);
+      if(idx>=0) plans[idx] = {...plans[idx], name, dayOfWeek, exercises};
+    } else {
+      plans.push({id:uid(), name, dayOfWeek, exercises});
+    }
+    savePlans(plans);
+    currentDay = dayOfWeek;
+    exModalMode='add';exModalSelected=[];editPlanId=null;
+    render();
+    toast('计划已保存！');
+    return true;
+  });
+}
+
+/* ===========================
+   TRAINING LOG
+   =========================== */
+function renderLog() {
+  const logs = getLogs().sort((a,b)=>b.date.localeCompare(a.date));
+  let h = '';
+  h += `<div class="card"><div class="card-header"><h3>新建训练记录</h3></div>
+    <div class="form-row"><div class="form-group"><label>日期</label><input type="date" id="logDate" value="${selDate}"></div>
+    <div class="form-group"><label>时长(分钟)</label><input type="number" id="logDur" value="60" min="1"></div></div>
+    <div id="logExList"></div>
+    <button class="btn btn-secondary btn-sm" onclick="addLogEx()" style="margin-top:8px">+ 添加动作</button>
+    <div class="form-group" style="margin-top:8px"><label>备注</label><textarea id="logNotes" rows="2" placeholder="训练感受..."></textarea></div>
+    <button class="btn btn-primary btn-block" onclick="saveLog()">保存记录</button></div>`;
+
+  h += `<div class="card"><div class="card-header"><h3>历史记录 (${logs.length})</h3></div>`;
+  if(!logs.length){h+=`<p style="color:var(--text3);font-size:13px">暂无记录</p>`}
+  else{logs.forEach(l=>{const exS=l.exercises.map(e=>`${e.name}: ${(e.sets||[]).map(s=>`${s.reps||0}次${s.weight?s.weight+'kg':''}`).join(',')}`).join('<br>');h+=`<div class="log-item" onclick="this.classList.toggle('open')"><div class="summary"><span><strong>${l.date.slice(5)} ${DAY_NAMES[new Date(l.date+'T00:00').getDay()]}</strong> ${l.planName||'自由训练'} ${l.durationMin||0}分钟</span><span class="tag tag-accent">${l.exercises.length}动作</span></div><div class="detail"><div>${exS}</div>${l.notes?`<div style="color:var(--text2);margin-top:4px">${esc(l.notes)}</div>`:''}<button class="btn btn-xs btn-danger" style="margin-top:6px" onclick="event.stopPropagation();delLog('${l.id}')">删除</button></div></div>`})}
+  h += `</div>`;
+  return h;
+}
+
+function addLogEx(nm,sets){
+  const div=document.getElementById('logExList');
+  const idx=div.children.length;
+  const dSets=sets||[{reps:'',weight:''},{reps:'',weight:''},{reps:'',weight:''}];
+  let r=`<div style="background:var(--surface2);border-radius:8px;padding:10px;margin-bottom:8px" id="leBlock${idx}"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><input id="leName${idx}" value="${esc(nm||'')}" placeholder="动作名称" style="font-weight:600;flex:1"><button class="btn btn-xs btn-danger" onclick="document.getElementById('leBlock${idx}').remove()">×</button></div><div id="leSets${idx}">`;
+  dSets.forEach((s,i)=>{r+=`<div class="set-row"><span class="set-num">第${i+1}组</span><input placeholder="次数" value="${s.reps||''}" type="number" min="0"><input placeholder="重量kg" value="${s.weight||''}" type="number" step="0.5"></div>`});
+  r+=`</div><button class="btn btn-xs btn-secondary" onclick="addSetRow('leSets${idx}')">+ 组</button></div>`;
+  div.insertAdjacentHTML('beforeend',r);
+}
+function addSetRow(cid){const el=document.getElementById(cid);const n=el.querySelectorAll('.set-row').length+1;el.insertAdjacentHTML('beforeend',`<div class="set-row"><span class="set-num">第${n}组</span><input placeholder="次数" type="number" min="0"><input placeholder="重量kg" type="number" step="0.5"></div>`)}
+function saveLog(){
+  const date=document.getElementById('logDate').value;
+  const dur=parseInt(document.getElementById('logDur').value)||0;
+  const notes=document.getElementById('logNotes').value.trim();
+  const exs=[];
+  document.querySelectorAll('[id^="leBlock"]').forEach(block=>{
+    const inputs=block.querySelectorAll('input');
+    const name=inputs[0]?.value.trim();
+    if(!name)return;
+    const sets=[];
+    const rows=block.querySelectorAll('.set-row');
+    rows.forEach(row=>{
+      const ri=row.querySelectorAll('input');
+      const reps=parseInt(ri[0]?.value)||0;
+      const weight=parseFloat(ri[1]?.value)||0;
+      if(reps>0)sets.push({reps,weight});
+    });
+    if(sets.length)exs.push({name,sets});
+  });
+  if(!exs.length){toast('请至少添加一个动作');return}
+  const logs=getLogs();
+  logs.push({id:uid(),date,durationMin:dur,planName:'自由训练',exercises:exs,notes});
+  saveLogs(logs);
+  document.getElementById('logExList').innerHTML='';
+  document.getElementById('logNotes').value='';
+  selDate=date;
+  render();
+  toast('训练记录已保存！');
+}
+function delLog(id){if(!confirm('删除？'))return;saveLogs(getLogs().filter(l=>l.id!==id));render()}
+
+/* ===========================
+   DIET
+   =========================== */
+function renderDiet() {
+  const meals=getMeals(), sets=getSets();
+  const dm=meals.filter(m=>m.date===selDate);
+  let cals=0,pro=0,carbs=0,fat=0,wtr=0;
+  dm.forEach(m=>{m.foods.forEach(f=>{cals+=f.calories||0;pro+=f.protein||0;carbs+=f.carbs||0;fat+=f.fat||0});wtr+=m.waterLiters||0});
+
+  let h='';
+  h+=`<div class="form-group"><label>日期</label><input type="date" value="${selDate}" onchange="selDate=this.value;render()"></div>`;
+
+  // Nutrition summary
+  h+=`<div class="stat-row">
+    <div class="stat-card"><div class="label">热量</div><div class="value v-accent">${cals.toFixed(0)}</div><div class="sub">/ ${sets.dailyCals} 千卡</div><div class="progress"><div class="progress-fill fill-accent" style="width:${sets.dailyCals?Math.min(100,cals*100/sets.dailyCals):0}%"></div></div></div>
+    <div class="stat-card"><div class="label">蛋白质</div><div class="value">${pro.toFixed(0)}g</div><div class="sub">/ ${sets.dailyPro}g</div><div class="progress"><div class="progress-fill fill-blue" style="width:${sets.dailyPro?Math.min(100,pro*100/sets.dailyPro):0}%"></div></div></div>
+    <div class="stat-card"><div class="label">碳水</div><div class="value">${carbs.toFixed(0)}g</div></div>
+    <div class="stat-card"><div class="label">脂肪</div><div class="value">${fat.toFixed(0)}g</div></div>
+  </div>`;
+
+  // Water
+  h+=`<div class="card"><div class="card-header"><h3>💧 饮水</h3></div><div class="water-track">`;
+  for(let i=1;i<=16;i++){h+=`<div class="water-dot${i*0.25<=wtr?' filled':''}" onclick="setWater(${i})">${i%4===0?i/4+'L':''}</div>`}
+  h+=`</div><span style="font-size:12px;color:var(--text3);display:block;text-align:center">${wtr.toFixed(1)}L (点击杯子记录)</span></div>`;
+
+  // Meal entry
+  h+=`<div class="card"><div class="meal-tabs">${MEAL_TYPES.map(mt=>`<button class="meal-tab${selMeal===mt?' active':''}" onclick="selMeal='${mt}';render()">${MEAL_LABELS[mt]}</button>`).join('')}</div>
+    <div class="form-row"><div class="form-group" style="flex:2"><label>食物</label><input id="fdName"></div><div class="form-group" style="flex:1"><label>量</label><input id="fdAmt" type="number" value="100"></div><div class="form-group" style="flex:1"><label>单位</label><input id="fdUnit" value="克"></div></div>
+    <div class="form-row"><div class="form-group"><label>千卡</label><input id="fdCals" type="number" value="0"></div><div class="form-group"><label>蛋白g</label><input id="fdPro" type="number" value="0"></div><div class="form-group"><label>碳水g</label><input id="fdCarbs" type="number" value="0"></div><div class="form-group"><label>脂肪g</label><input id="fdFat" type="number" value="0"></div></div>
+    <button class="btn btn-primary btn-block" onclick="addFood()">添加到${MEAL_LABELS[selMeal]}</button>
+    <div class="food-chips" style="margin-top:12px">${PRESET_FOODS.map(f=>`<span class="food-chip" onclick="quickFood('${f.name}',${f.amount},'${f.unit}',${f.calories},${f.protein},${f.carbs},${f.fat})">${f.name}<span class="cal"> ${f.calories}kcal</span></span>`).join('')}</div></div>`;
+
+  // Day meals list
+  h+=`<div class="card"><div class="card-header"><h3>今日记录</h3></div>`;
+  let has=false;
+  MEAL_TYPES.forEach(mt=>{const mtm=dm.filter(m=>m.mealType===mt);if(mtm.length){has=true;h+=`<div style="margin:8px 0 4px"><strong>${MEAL_LABELS[mt]}</strong></div>`;mtm.forEach(m=>{m.foods.forEach(f=>{h+=`<div style="display:flex;justify-content:space-between;font-size:12px;padding:4px 0;border-bottom:1px solid var(--border)"><span>${esc(f.name)} ×${f.amount}${f.unit}</span><span style="color:var(--accent)">${f.calories}kcal</span><button class="btn btn-xs btn-danger" onclick="delFood('${m.id}','${f.name}')">×</button></div>`})})}});
+  if(!has)h+=`<p style="color:var(--text3);font-size:13px">今天还没有饮食记录</p>`;
+  h+=`</div>`;
+  return h;
+}
+
+function quickFood(n,a,u,c,p,cb,f){
+  document.getElementById('fdName').value=n;document.getElementById('fdAmt').value=a;
+  document.getElementById('fdUnit').value=u;document.getElementById('fdCals').value=c;
+  document.getElementById('fdPro').value=p;document.getElementById('fdCarbs').value=cb;document.getElementById('fdFat').value=f;
+}
+function addFood(){
+  const name=document.getElementById('fdName').value.trim();
+  const amt=parseFloat(document.getElementById('fdAmt').value);
+  if(!name||!amt){toast('请输入食物名称和分量');return}
+  const meals=getMeals();
+  let meal=meals.find(m=>m.date===selDate&&m.mealType===selMeal);
+  if(!meal){meal={id:uid(),date:selDate,mealType:selMeal,foods:[],waterLiters:0};meals.push(meal)}
+  meal.foods.push({name,amount:amt,unit:document.getElementById('fdUnit').value.trim(),calories:parseFloat(document.getElementById('fdCals').value)||0,protein:parseFloat(document.getElementById('fdPro').value)||0,carbs:parseFloat(document.getElementById('fdCarbs').value)||0,fat:parseFloat(document.getElementById('fdFat').value)||0});
+  saveMeals(meals);
+  ['fdName','fdUnit'].forEach(id=>document.getElementById(id).value='');
+  ['fdAmt'].forEach(id=>document.getElementById(id).value='100');
+  ['fdCals','fdPro','fdCarbs','fdFat'].forEach(id=>document.getElementById(id).value='0');
+  render();
+}
+function delFood(mid,fn){const meals=getMeals();const m=meals.find(x=>x.id===mid);if(m){m.foods=m.foods.filter(f=>f.name!==fn);if(!m.foods.length)saveMeals(meals.filter(x=>x.id!==mid));else saveMeals(meals)};render()}
+function setWater(i){const t=i*.25;const meals=getMeals();let m=meals.find(x=>x.date===selDate&&x.mealType==='breakfast');if(!m){m={id:uid(),date:selDate,mealType:'breakfast',foods:[],waterLiters:0};meals.push(m)}m.waterLiters=Math.abs(m.waterLiters-t)<.01?Math.max(0,t-.25):t;saveMeals(meals);render()}
+
+/* ===========================
+   SETTINGS / PROFILE
+   =========================== */
+function renderSettings() {
+  const s=getSets(),body=getBody().sort((a,b)=>a.date.localeCompare(b.date));
+  const lw=body.length?body[body.length-1].weight:'--';
+  const lwf=body.length&&body[body.length-1].bodyFat?body[body.length-1].bodyFat:'--';
+
+  let h='';
+  // User stats
+  h+=`<div class="stat-row"><div class="stat-card"><div class="label">当前体重</div><div class="value v-blue">${lw}kg</div></div>
+    <div class="stat-card"><div class="label">体脂率</div><div class="value">${lwf}%</div></div></div>`;
+
+  // Body entry
+  h+=`<div class="card"><div class="card-header"><h3>记录身体数据</h3></div>
+    <div class="form-row"><div class="form-group"><label>日期</label><input type="date" id="bdDate" value="${today()}"></div>
+    <div class="form-group"><label>体重(kg)</label><input type="number" id="bdWeight" step="0.1" placeholder="75.0"></div></div>
+    <div class="form-row"><div class="form-group"><label>体脂率(%)</label><input type="number" id="bdBf" step="0.1" placeholder="18"></div>
+    <div class="form-group"><label>腰围(cm)</label><input type="number" id="bdWaist" step="0.1" placeholder="82"></div></div>
+    <button class="btn btn-primary btn-block" onclick="saveBodyData()">保存</button></div>`;
+
+  // Body history + chart
+  if(body.length>=2){
+    h+=`<div class="card"><div class="card-header"><h3>体重趋势</h3></div><div class="chart-box"><canvas id="setWtChart"></canvas></div></div>`;
+  }
+
+  // Goals
+  h+=`<div class="card"><div class="card-header"><h3>目标设定</h3></div>
+    <div class="form-row"><div class="form-group"><label>目标体重(kg)</label><input id="sTW" type="number" step="0.1" value="${s.targetWeight}"></div>
+    <div class="form-group"><label>目标体脂(%)</label><input id="sTBf" type="number" value="${s.targetBf}"></div></div>
+    <div class="form-row"><div class="form-group"><label>每周训练</label><input id="sWG" type="number" value="${s.weeklyGoal}"></div>
+    <div class="form-group"><label>每日热量</label><input id="sDC" type="number" value="${s.dailyCals}"></div></div>
+    <div class="form-row"><div class="form-group"><label>蛋白质(g)</label><input id="sDP" type="number" value="${s.dailyPro}"></div></div>
+    <button class="btn btn-primary btn-block" onclick="saveGoalSettings()">保存设置</button></div>`;
+
+  // Data management
+  h+=`<div class="card"><div class="card-header"><h3>数据管理</h3></div>
+    <div style="display:flex;flex-direction:column;gap:8px">
+    <button class="btn btn-secondary btn-block" onclick="exportAll()">导出备份 (JSON)</button>
+    <button class="btn btn-secondary btn-block" onclick="document.getElementById('impFile').click()">导入恢复</button>
+    <input type="file" id="impFile" accept=".json" style="display:none" onchange="importAll(this)">
+    <button class="btn btn-danger btn-block" onclick="resetAll()">重置全部数据</button></div></div>`;
+  return h;
+}
+
+function saveBodyData(){
+  const w=parseFloat(document.getElementById('bdWeight').value);
+  if(!w){toast('请输入体重');return}
+  const b=getBody();
+  b.push({id:uid(),date:document.getElementById('bdDate').value,weight:w,bodyFat:parseFloat(document.getElementById('bdBf').value)||null,waist:parseFloat(document.getElementById('bdWaist').value)||null});
+  b.sort((a,b)=>a.date.localeCompare(b.date));saveBody(b);render();toast('身体数据已保存！');
+}
+function saveGoalSettings(){
+  saveSets({targetWeight:parseFloat(document.getElementById('sTW').value)||70,targetBf:parseFloat(document.getElementById('sTBf').value)||15,weeklyGoal:parseInt(document.getElementById('sWG').value)||4,dailyCals:parseInt(document.getElementById('sDC').value)||2200,dailyPro:parseInt(document.getElementById('sDP').value)||150});
+  toast('设置已保存！');
+}
+function exportAll(){
+  const d={plans:getPlans(),logs:getLogs(),meals:getMeals(),body:getBody(),settings:getSets(),exportedAt:new Date().toISOString()};
+  const b=new Blob([JSON.stringify(d,null,2)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=`fitplan-${today()}.json`;a.click();URL.revokeObjectURL(a.href);
+}
+function importAll(inp){
+  const f=inp.files[0];if(!f)return;
+  const r=new FileReader();r.onload=function(e){try{const d=JSON.parse(e.target.result);if(!confirm('将覆盖当前全部数据，确定？'))return;if(d.plans)savePlans(d.plans);if(d.logs)saveLogs(d.logs);if(d.meals)saveMeals(d.meals);if(d.body)saveBody(d.body);if(d.settings)saveSets(d.settings);toast('导入成功！');render()}catch(ex){toast('文件格式错误')}};r.readAsText(f);
+}
+function resetAll(){if(!confirm('删除全部数据？此操作不可恢复！\n建议先导出备份。'))return;if(!confirm('再次确认删除？'))return;['plans','logs','meals','body','settings'].forEach(k=>LS.del(k));toast('已重置');render()}
+
+/* ===========================
+   CHARTS
+   =========================== */
+function initCharts(){
+  if(typeof Chart==='undefined')return; // Graceful degradation if CDN fails
+  const body=getBody().sort((a,b)=>a.date.localeCompare(b.date));
+  const chartOpts={responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:'#a0a0b8',maxTicksLimit:8}},y:{ticks:{color:'#a0a0b8'},grid:{color:'#2a2a3a'}}}};
+
+  if(currentTab==='home'&&body.length>=2){
+    const ctx=document.getElementById('homeWtChart');if(!ctx)return;
+    const recent=body.slice(-30);
+    charts.hw=new Chart(ctx,{type:'line',data:{labels:recent.map(s=>s.date.slice(5)),datasets:[{label:'体重(kg)',data:recent.map(s=>s.weight),borderColor:'#f0803c',backgroundColor:'rgba(240,128,60,.1)',fill:true,tension:.4,pointRadius:2}]},options:chartOpts});
+  }
+  if(currentTab==='settings'&&body.length>=2){
+    const ctx2=document.getElementById('setWtChart');if(!ctx2)return;
+    charts.sw=new Chart(ctx2,{type:'line',data:{labels:body.map(s=>s.date.slice(5)),datasets:[{label:'体重(kg)',data:body.map(s=>s.weight),borderColor:'#5b9bd5',backgroundColor:'rgba(91,155,213,.1)',fill:true,tension:.4,pointRadius:2}]},options:chartOpts});
+  }
+}
+
+/* ===========================
+   DIALOG
+   =========================== */
+function showDialog(title,body,onSave){
+  const mask=document.createElement('div');
+  mask.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:110;display:flex;align-items:center;justify-content:center;padding:20px';
+  mask.innerHTML=`<div style="background:var(--surface);border-radius:var(--radius);padding:20px;width:100%;max-width:400px;max-height:80vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.5)">
+    <h3 style="margin-bottom:16px">${title}</h3><div id="dlgBody">${body}</div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px">
+    <button class="btn btn-secondary" id="dlgCancel">取消</button>
+    <button class="btn btn-primary" id="dlgSave">保存</button></div></div>`;
+  document.body.appendChild(mask);
+  document.getElementById('dlgCancel').onclick=()=>mask.remove();
+  document.getElementById('dlgSave').onclick=()=>{
+    const result = onSave();
+    if (result !== false) mask.remove();
+  };
+  mask.addEventListener('click',function(e){if(e.target===mask)mask.remove()});
+}
+
+/* ===========================
+   TOAST
+   =========================== */
+function toast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg;t.classList.add('show');
+  clearTimeout(t._timeout);t._timeout=setTimeout(()=>t.classList.remove('show'),1800);
+}
+
+/* ===========================
+   UTILS
+   =========================== */
+function esc(s){return(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+
+/* ===========================
+   PRESET FOODS
+   =========================== */
+const PRESET_FOODS=[
+  {name:'白米饭',amount:150,unit:'克',calories:174,protein:3.9,carbs:38.9,fat:0.5},
+  {name:'面条(煮)',amount:200,unit:'克',calories:220,protein:7.2,carbs:44,fat:1},
+  {name:'全麦面包',amount:100,unit:'克',calories:246,protein:10.6,carbs:47,fat:3.4},
+  {name:'鸡蛋(煮)',amount:1,unit:'个',calories:72,protein:6.3,carbs:0.6,fat:5.3},
+  {name:'鸡胸肉',amount:150,unit:'克',calories:200,protein:46.5,carbs:0,fat:4.2},
+  {name:'牛肉(瘦)',amount:150,unit:'克',calories:188,protein:33,carbs:0,fat:6.3},
+  {name:'三文鱼',amount:100,unit:'克',calories:208,protein:20,carbs:0,fat:13},
+  {name:'虾仁',amount:100,unit:'克',calories:99,protein:20,carbs:0.2,fat:1.4},
+  {name:'牛奶(全脂)',amount:250,unit:'毫升',calories:155,protein:7.9,carbs:12,fat:8.4},
+  {name:'酸奶(原味)',amount:200,unit:'克',calories:144,protein:7,carbs:18.6,fat:5.4},
+  {name:'西兰花',amount:200,unit:'克',calories:68,protein:5.6,carbs:13.2,fat:0.8},
+  {name:'菠菜',amount:200,unit:'克',calories:46,protein:5.8,carbs:7.2,fat:0.8},
+  {name:'香蕉',amount:1,unit:'根',calories:105,protein:1.3,carbs:27,fat:0.4},
+  {name:'苹果',amount:1,unit:'个',calories:95,protein:0.5,carbs:25,fat:0.3},
+  {name:'红薯',amount:200,unit:'克',calories:172,protein:3.2,carbs:40,fat:0.2},
+  {name:'坚果(混合)',amount:30,unit:'克',calories:173,protein:5,carbs:6,fat:15},
+  {name:'蛋白粉(乳清)',amount:30,unit:'克',calories:120,protein:24,carbs:2,fat:1.5},
+  {name:'橄榄油',amount:10,unit:'毫升',calories:88,protein:0,carbs:0,fat:10},
+];
+
+/* ===========================
+   INIT
+   =========================== */
+render();
+</script>
+</body>
+</html>
